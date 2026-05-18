@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         // הגדרת שמות לאימג'ים שייבנו
-        REGISTRY_USER   = "avital2163" // שנה/י לשם המשתמש שלך בדוקר האב במידת הצורך
+        REGISTRY_USER   = "avital2163" 
         BACKEND_IMAGE   = "todo-backend"
         FRONTEND_IMAGE  = "todo-frontend"
         BUILD_NUMBER    = "${BUILD_NUMBER}"
@@ -20,7 +20,7 @@ pipeline {
         stage('Linter & Unit Tests') {
             steps {
                 echo 'Running tests and code analysis...'
-                // כאן בעתיד אפשר להריץ pytest לבקאנד או npm test לפרונטאנד
+                // כאן בעתיד אפשר להריץ בדיקות קוד
                 echo 'Tests passed successfully!'
             }
         }
@@ -28,40 +28,40 @@ pipeline {
         stage('Build Docker Images') {
             steps {
                 echo 'Building Docker Images using Docker Compose...'
-                // משתמשים בקומפוז כדי לבנות את שני האימג'ים בצורה מסודרת
-                sh 'docker-compose build'
+                // שינוי ל-bat עבור Windows
+                bat 'docker-compose build'
             }
         }
 
         stage('Test Containers Deployment') {
             steps {
                 echo 'Testing if containers can run successfully...'
-                // מרימים את הקונטיינרים ברקע כדי לוודא שהם עולים כמו שצריך
-                sh 'docker-compose up -d'
+                // הרמת קונטיינרים ברקע בווינדוס
+                bat 'docker-compose up -d'
                 
-                // בדיקה קטנה שהם אכן באוויר (מחכים 5 שניות ובודקים סטטוס)
-                sh 'sleep 5'
-                sh 'docker ps'
+                // טריק ווינדוס להמתנה של 5 שניות (במקום sleep)
+                bat 'timeout /t 5 /nobreak'
+                bat 'docker ps'
                 
-                // מורידים אותם כדי לא להעמיס על השרת של ג'נקינס
-                sh 'docker-compose down'
+                // הורדת הקונטיינרים
+                bat 'docker-compose down'
             }
         }
 
-        // שלב בונוס: אם תרצי לדחוף את האימג'ים המוכנים ל-Docker Hub
+        // שלב בונוס: במידה ותרצי להפעיל בעתיד (להסיר את ה-/* ואת ה-*/)
         /*
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
-                    sh "echo \$PASS | docker login -u \$USER --password-stdin"
+                    bat "echo %PASS% | docker login -u %USER% --password-stdin"
                     
                     // תיוג ודחיפה של הבקאנד
-                    sh "docker tag devopsproject-backend:latest \$REGISTRY_USER/\$BACKEND_IMAGE:\$BUILD_NUMBER"
-                    sh "docker push \$REGISTRY_USER/\$BACKEND_IMAGE:\$BUILD_NUMBER"
+                    bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
                     
                     // תיוג ודחיפה של הפרונטאנד
-                    sh "docker tag devopsproject-frontend:latest \$REGISTRY_USER/\$FRONTEND_IMAGE:\$BUILD_NUMBER"
-                    sh "docker push \$REGISTRY_USER/\$FRONTEND_IMAGE:\$BUILD_NUMBER"
+                    bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
                 }
             }
         }
@@ -71,8 +71,8 @@ pipeline {
     post {
         always {
             echo 'Cleaning up workspace...'
-            // מוודא שלא נשארים קונטיינרים פתוחים על שרת השרת של ג'נקינס
-            sh 'docker-compose down --remove-orphans'
+            // ניקוי שאריות בווינדוס
+            bat 'docker-compose down --remove-orphans'
         }
         success {
             echo 'Pipeline finished successfully! Application is ready.'
