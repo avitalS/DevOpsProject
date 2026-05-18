@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend-container
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend:/app          # משקף שינויי קוד מהמחשב לקונטיינר בזמן אמת
+      - /app/todo.db            # ווליום אנונימי: שומר את מסד הנתונים מוגן בתוך הקונטיינר ומציל אותו מבעיות הרשאות של Windows
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend-container
+    ports:
+      - "3000:3000"
+    stdin_open: true 
+    tty: true
+    volumes:
+      - ./frontend:/app         # משקף שינויי קוד של React מהמחשב לקונטיינר (Hot Reload)
+      - /app/node_modules       # ווליום אנונימי: מונע מהתיקייה המקומית לדרוס את ה-node_modules שהותקנו בלינוקס של הקונטיינר
+    depends_on:
+      - backend
