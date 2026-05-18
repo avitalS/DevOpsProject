@@ -38,7 +38,7 @@ pipeline {
                 echo 'Testing if containers can run successfully...'
                 bat 'docker-compose up -d'
                 
-                bat 'timeout /t 5 /nobreak'
+                bat 'ping 127.0.0.1 -n 6 > nul'
                 bat 'docker ps'
                 
                 bat 'docker-compose down'
