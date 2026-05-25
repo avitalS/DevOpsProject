@@ -25,7 +25,10 @@ pipeline {
         stage('Build Docker Images') {
             steps {
                 echo 'Building Docker Images using Docker Compose...'
-                bat 'docker-compose build'
+                // השינוי פה: מנטרל את BuildKit ב-Windows בזמן הבנייה
+                withEnv(["DOCKER_BUILDKIT=0", "COMPOSE_DOCKER_CLI_BUILD=0"]) {
+                    bat 'docker-compose build'
+                }
             }
         }
 
@@ -46,30 +49,29 @@ pipeline {
             }
         }
 
-        // ========================================================
-        // השלב החדש: חיבור מאובטח והעלאת האימג'ים ל-Docker Hub!
-        // ========================================================
         stage('Deploy to Docker Hub') {
             steps {
                 echo 'Connecting securely to Docker Hub and uploading Images...'
                 
-                // שליפת ה-KEY מג'נקינס באמצעות ה-ID שהגדרנו
+                // נשאר בדיוק כמו שכתבת - שימוש מאובטח ב-Credentials של ג'נקינס
                 withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
                     
-                    // התחברות אוטומטית לדוקר האב
                     bat "echo %PASS% | docker login -u %USER% --password-stdin"
                     
-                    echo 'Tagging and Pushing Backend Image...'
-                    bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
-                    bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
-                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
-                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
-                    
-                    echo 'Tagging and Pushing Frontend Image...'
-                    bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
-                    bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
-                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
-                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                    // השינוי פה: עטיפת ה-Push בתוך nטרול BuildKit כדי למנוע את ניתוק הרשת
+                    withEnv(["DOCKER_BUILDKIT=0"]) {
+                        echo 'Tagging and Pushing Backend Image...'
+                        bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
+                        bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                        bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
+                        bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                        
+                        echo 'Tagging and Pushing Frontend Image...'
+                        bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
+                        bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                        bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
+                        bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                    }
                 }
             }
         }
