@@ -24,28 +24,10 @@ pipeline {
 
         stage('Build Docker Images') {
             steps {
-                echo 'Building Docker Images using Docker Compose...'
-                // השינוי פה: מנטרל את BuildKit ב-Windows בזמן הבנייה
-                withEnv(["DOCKER_BUILDKIT=0", "COMPOSE_DOCKER_CLI_BUILD=0"]) {
-                    bat 'docker-compose build'
-                }
-            }
-        }
-
-        stage('Test Containers Deployment') {
-            steps {
-                echo 'Cleaning up any existing containers first...'
-                bat 'docker-compose down'
-
-                echo 'Testing if containers can run successfully...'
-                bat 'docker-compose up -d'
-                
-                echo 'Waiting for services to stabilize...'
-                bat 'ping 127.0.0.1 -n 6 > nul'
-                bat 'docker ps'
-                
-                echo 'Stopping temporary test containers...'
-                bat 'docker-compose down'
+                echo 'Building Docker Images directly...'
+                // בנייה ישירה של כל אימג' בנפרד (בדיוק כמו אצל חברה שלך)
+                bat 'docker build -t %REGISTRY_USER%/%BACKEND_IMAGE%:latest ./backend'
+                bat 'docker build -t %REGISTRY_USER%/%FRONTEND_IMAGE%:latest ./frontend'
             }
         }
 
@@ -53,38 +35,36 @@ pipeline {
             steps {
                 echo 'Connecting securely to Docker Hub and uploading Images...'
                 
-                // נשאר בדיוק כמו שכתבת - שימוש מאובטח ב-Credentials של ג'נקינס
                 withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
                     
                     bat "echo %PASS% | docker login -u %USER% --password-stdin"
                     
-                    // השינוי פה: עטיפת ה-Push בתוך nטרול BuildKit כדי למנוע את ניתוק הרשת
-                    withEnv(["DOCKER_BUILDKIT=0"]) {
-                        echo 'Tagging and Pushing Backend Image...'
-                        bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
-                        bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
-                        bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
-                        bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
-                        
-                        echo 'Tagging and Pushing Frontend Image...'
-                        bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
-                        bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
-                        bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
-                        bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
-                    }
+                    echo 'Pushing Backend Image...'
+                    bat "docker tag %REGISTRY_USER%/%BACKEND_IMAGE%:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
+                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                    
+                    echo 'Pushing Frontend Image...'
+                    bat "docker tag %REGISTRY_USER%/%FRONTEND_IMAGE%:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
+                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
                 }
+            }
+        }
+
+        stage('Run Containers') {
+            steps {
+                echo 'Deploying and running the system via Docker Compose...'
+                // הרמת המערכת הסופית כדי שהמרצה תוכל לבדוק שהאתר באמת עובד!
+                bat 'docker-compose up -d --build'
             }
         }
     }
 
     post {
-        always {
-            echo 'Cleaning up workspace...'
-            bat 'docker-compose down --remove-orphans'
-        }
         success {
             echo '============================================================='
-            echo '🏆 PIPELINE SUCCESSFUL! Images are now live on Docker Hub.'
+            echo '🏆 PIPELINE SUCCESSFUL! System is running and images are live.'
             echo '============================================================='
         }
         failure {
