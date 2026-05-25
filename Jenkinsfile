@@ -32,16 +32,45 @@ pipeline {
         stage('Test Containers Deployment') {
             steps {
                 echo 'Cleaning up any existing containers first...'
-                // שורה זו מבטיחה שאם יש קונטיינר ישן שתופס את השם, הוא יימחק לפני ההרצה
                 bat 'docker-compose down'
 
                 echo 'Testing if containers can run successfully...'
                 bat 'docker-compose up -d'
                 
+                echo 'Waiting for services to stabilize...'
                 bat 'ping 127.0.0.1 -n 6 > nul'
                 bat 'docker ps'
                 
+                echo 'Stopping temporary test containers...'
                 bat 'docker-compose down'
+            }
+        }
+
+        // ========================================================
+        // השלב החדש: חיבור מאובטח והעלאת האימג'ים ל-Docker Hub!
+        // ========================================================
+        stage('Deploy to Docker Hub') {
+            steps {
+                echo 'Connecting securely to Docker Hub and uploading Images...'
+                
+                // שליפת ה-KEY מג'נקינס באמצעות ה-ID שהגדרנו
+                withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
+                    
+                    // התחברות אוטומטית לדוקר האב
+                    bat "echo %PASS% | docker login -u %USER% --password-stdin"
+                    
+                    echo 'Tagging and Pushing Backend Image...'
+                    bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
+                    bat "docker tag devopsproject-backend:latest %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:latest"
+                    bat "docker push %REGISTRY_USER%/%BACKEND_IMAGE%:%BUILD_NUMBER%"
+                    
+                    echo 'Tagging and Pushing Frontend Image...'
+                    bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
+                    bat "docker tag devopsproject-frontend:latest %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:latest"
+                    bat "docker push %REGISTRY_USER%/%FRONTEND_IMAGE%:%BUILD_NUMBER%"
+                }
             }
         }
     }
@@ -52,10 +81,12 @@ pipeline {
             bat 'docker-compose down --remove-orphans'
         }
         success {
-            echo 'Pipeline finished successfully! Application is ready.'
+            echo '============================================================='
+            echo '🏆 PIPELINE SUCCESSFUL! Images are now live on Docker Hub.'
+            echo '============================================================='
         }
         failure {
-            echo 'Pipeline failed. Please check the console output above.'
+            echo '❌ Pipeline failed. Please check the console output above.'
         }
     }
 }
